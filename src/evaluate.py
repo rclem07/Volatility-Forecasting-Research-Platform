@@ -9,6 +9,7 @@ from src.forecast_models import (
     predict_har,
     predict_garch
 )
+from src.mlp_forecast import predict_mlp
 
 
 # 1. Create walk-forward splits for one ticker
@@ -72,7 +73,8 @@ def main():
             models = {
                 "Naive": predict_naive(testData),
                 "HAR": predict_har(trainData, testData),
-                "GARCH(1,1)": predict_garch(group, testData)
+                "GARCH(1,1)": predict_garch(group, testData),
+                "MLP": predict_mlp(trainData, testData)
             }
 
             # Save each model's predictions
