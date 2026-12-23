@@ -221,3 +221,9 @@ __marimo__/
 
 # Generated financial datasets
 data/**/*.csv
+data/**/*.parquet
+
+# Local configuration and AWS credentials
+.env.*
+!.env.example
+*.pem

@@ -1,58 +1,132 @@
 
 # Volatility Forecasting Research Platform (VFRP)
 
-A Python research pipeline for forecasting **the next five trading days of realized market volatility** and comparing statistical and machine learning models using chronological, out-of-sample evaluation.
+A Python-based research and data engineering platform for forecasting short-term financial market volatility using statistical and machine learning models.
 
-**Status:** Core forecasting and evaluation pipeline implemented. AWS integration and documentation improvements in progress.
+VFRP combines historical data ingestion, PostgreSQL storage, feature engineering, volatility forecasting, walk-forward evaluation, AWS cloud integration, and automated testing.
+
+**Status:** Core pipeline, AWS integration, and CI implemented.
 
 **Started:** October 2026
 
 ## Project Overview
 
-Financial market volatility tends to cluster, meaning periods of large price movements often occur near other turbulent periods. VFRP explores whether more complex machine learning models can improve short-term volatility forecasts compared with simpler, established statistical methods.
+Financial market volatility tends to cluster, meaning periods of large price movements often occur near other turbulent periods.
 
-The platform downloads historical financial data, validates and stores it in PostgreSQL, engineers volatility-related features, trains forecasting models, and evaluates predictions across different assets and market conditions.
+VFRP investigates whether more complex machine learning models improve short-term volatility forecasts compared with simpler statistical approaches.
 
-**This is a research and software engineering project, not a live trading system or investment recommendation.**
+The platform forecasts realized volatility over the next five trading days and evaluates models using chronological, out-of-sample predictions.
+
+The project emphasizes:
+
+- Reproducible data processing
+- Reliable statistical baselines
+- Data leakage prevention
+- Honest model evaluation
+- Cloud storage and experiment tracking
+- Automated software testing
+
+This is a research and software engineering project, not a live trading system.
 
 ## Technology Stack
 
-- **Languages:** Python, SQL
-- **Data Processing:** pandas, NumPy, yfinance
-- **Machine Learning:** PyTorch, scikit-learn
-- **Statistical Modeling:** arch
-- **Database:** PostgreSQL
-- **Infrastructure:** Docker
-- **Visualization:** Matplotlib
-- **Testing:** pytest
-- **Cloud Integration (In Progress):** AWS S3, DynamoDB, boto3
-- **Planned Automation:** GitHub Actions (CI)
+| Category | Technologies |
+|---|---|
+| Language | Python, SQL |
+| Data Processing | pandas, NumPy, yfinance |
+| Machine Learning | PyTorch, scikit-learn |
+| Statistical Modeling | arch |
+| Database | PostgreSQL |
+| Infrastructure | Docker |
+| Cloud | AWS S3, DynamoDB, boto3 |
+| Data Storage Format | Apache Parquet |
+| Testing | pytest |
+| Continuous Integration | GitHub Actions |
+| Visualization | Matplotlib |
+| Version Control | Git, GitHub |
 
-## Features and Implementation Status
+## Implemented Features
 
-- [x] Ingest 15+ years of historical daily market data across 10 tracked instruments.
+- [x] Ingest 15+ years of historical financial data across 10 instruments.
 - [x] Store historical prices in Dockerized PostgreSQL.
-- [x] Implement data validation and feature engineering.
-- [x] Calculate historical realized volatility, VIX levels, and trading volume changes.
+- [x] Validate financial data and calculate volatility features.
 - [x] Implement Naive, HAR, and GARCH(1,1) forecasting models.
-- [x] Build and train a PyTorch MLP neural network.
-- [x] Implement expanding-window walk-forward evaluation across nine assets.
-- [x] Add data-leakage precautions and automated unit tests.
-- [x] Export model predictions and evaluation metrics to CSV.
-- [ ] Upload historical datasets to Amazon S3 as Parquet files.
-- [ ] Log forecasting experiments and metrics to DynamoDB.
-- [ ] Configure GitHub Actions for automated testing.
-- [ ] Finalize reproducible setup instructions and documentation.
+- [x] Implement a PyTorch multilayer perceptron (MLP).
+- [x] Evaluate forecasts using expanding-window walk-forward validation.
+- [x] Implement data leakage precautions and automated unit tests.
+- [x] Export predictions and evaluation results to CSV.
+- [x] Visualize historical SPY realized volatility.
+- [x] Upload raw and processed datasets to AWS S3 as Parquet files.
+- [x] Store forecasting experiment summaries in Amazon DynamoDB.
+- [x] Configure GitHub Actions to automatically run Python unit tests.
 
-**Scope decision:** LSTM modeling and volatility-targeting backtesting were considered in the original roadmap but are currently deferred to prioritize cloud integration, testing, and backend engineering.
+LSTM modeling and volatility-targeting backtesting were considered in the original roadmap but deferred in favor of cloud integration, testing, and backend engineering.
 
-## How the Pipeline Works
+## System Architecture
 
-### 1. Data Ingestion
+The platform consists of several components.
 
-Historical market data is retrieved using the `yfinance` Python library.
+### Data Pipeline
 
-The dataset includes nine financial assets:
+1. Retrieve historical financial data using yfinance.
+2. Validate incoming records.
+3. Store prices in PostgreSQL.
+4. Calculate volatility features using pandas and NumPy.
+5. Generate forecasts using statistical and neural network models.
+6. Evaluate predictions using expanding-window walk-forward testing.
+7. Export predictions, metrics, and visualizations.
+
+### Cloud Integration
+
+AWS services extend the existing local pipeline:
+
+**Amazon S3**
+
+Historical datasets are exported as Parquet files and uploaded to a private S3 bucket using boto3.
+
+Objects are organized into:
+
+- `raw/historical_prices.parquet`
+- `processed/historical_features.parquet`
+
+PostgreSQL remains the local source of historical price records. S3 provides additional cloud-based object storage for dataset exports.
+
+**Amazon DynamoDB**
+
+Forecasting evaluation summaries are stored in a DynamoDB table named `experiments`.
+
+Each uploaded record includes:
+
+- Unique experiment ID
+- Shared upload run ID
+- Financial asset ticker
+- Forecasting model
+- Number of observations
+- MAE and RMSE
+- Upload timestamp
+
+DynamoDB provides managed NoSQL storage for experiment metadata. It does not replace PostgreSQL.
+
+**GitHub Actions**
+
+A CI workflow runs automatically on pushes and pull requests targeting the `main` branch.
+
+The workflow:
+
+1. Checks out the repository.
+2. Configures Python.
+3. Installs project dependencies.
+4. Runs the pytest suite.
+
+The workflow currently runs nine automated unit tests successfully.
+
+Cloud integration and database services are not exercised by the existing GitHub Actions unit-test workflow.
+
+## Data Ingestion
+
+The pipeline retrieves daily market information using yfinance.
+
+Nine assets are evaluated:
 
 - SPY
 - QQQ
@@ -64,76 +138,95 @@ The dataset includes nine financial assets:
 - TLT
 - GLD
 
-The VIX volatility index is also collected and used as an input feature.
+The VIX index is also collected and used as a market feature.
 
-Historical price records are stored in PostgreSQL running inside a Docker container.
+Historical data is stored in the PostgreSQL `prices` table.
 
-A composite primary key consisting of `(ticker, date)` prevents duplicate records for the same ticker and trading day.
+The table contains:
 
-### 2. Feature Engineering
+- Ticker
+- Date
+- Open
+- High
+- Low
+- Close
+- Adjusted close
+- Volume
 
-Using pandas and NumPy, the pipeline transforms historical financial data into features suitable for volatility forecasting.
+A composite primary key on `(ticker, date)` prevents duplicate records for the same asset and trading day.
 
-The features include:
+Ingestion uses PostgreSQL's `ON CONFLICT` functionality to update existing records when necessary.
+
+## Feature Engineering
+
+The feature engineering pipeline calculates volatility-related indicators.
 
 | Feature | Description |
 |---|---|
-| vol_1d | Absolute daily logarithmic return |
-| vol_5d | Realized volatility over the previous 5 trading days |
-| vol_22d | Realized volatility over the previous 22 trading days |
-| vix_level | VIX market volatility index level |
-| volume_change | Daily percentage change in trading volume |
+| `vol_1d` | Absolute daily logarithmic return |
+| `vol_5d` | Five-day realized volatility |
+| `vol_22d` | Twenty-two-day realized volatility |
+| `vix_level` | VIX volatility index level |
+| `volume_change` | Daily percentage change in volume |
 
-The prediction target is realized volatility over the **next five trading days**.
+The prediction target is realized volatility over the next five trading days.
 
-### 3. Forecasting Models
+The features are calculated using historical information available at the prediction date, while the future target is used for training and evaluation.
 
-Four forecasting approaches were implemented.
+## Forecasting Models
 
-**Naive Baseline**
+Four models are compared.
 
-Predicts future five-day volatility using the most recent five-day realized volatility.
+### Naive Baseline
 
-This provides a simple benchmark for evaluating more advanced models.
+Uses the most recent five-day realized volatility as the forecast for the next five trading days.
 
-**HAR (Heterogeneous Autoregressive Model)**
+This establishes a simple benchmark.
 
-Uses scikit-learn's LinearRegression to forecast future volatility based on 1-day, 5-day, and 22-day historical volatility.
+### HAR
 
-HAR captures volatility patterns across multiple time horizons while remaining relatively simple and interpretable.
+The Heterogeneous Autoregressive model uses historical volatility across 1-day, 5-day, and 22-day horizons.
 
-**GARCH(1,1)**
+It is implemented with scikit-learn's linear regression.
 
-Uses the Python `arch` library to model time-varying volatility based on past market shocks and conditional variance.
+### GARCH(1,1)
 
-GARCH is useful for capturing volatility clustering.
+Models changing conditional volatility using past shocks and variance information.
 
-**PyTorch MLP**
+Implemented using the Python `arch` library.
 
-A multilayer perceptron neural network using five financial input features.
+### PyTorch MLP
+
+A multilayer perceptron using five input features.
 
 Architecture:
 
-- Input layer: 5 features
-- Hidden layer 1: 32 neurons with ReLU activation
-- Hidden layer 2: 16 neurons with ReLU activation
-- Output layer: 1 volatility forecast
+- 5 input features
+- 32-neuron hidden layer with ReLU
+- 16-neuron hidden layer with ReLU
+- 1 output neuron
 
-The network is trained using MSE loss, backpropagation, and the Adam optimizer.
+The MLP is trained using:
 
-Training includes feature standardization and early stopping using chronological validation data.
+- Mean Squared Error loss
+- Adam optimization
+- Backpropagation
+- Training-only feature standardization
+- Chronological validation and early stopping
+
+Negative volatility predictions are clamped to zero during forecasting.
 
 ## Evaluation Methodology
 
-The project uses **expanding-window walk-forward evaluation** to measure out-of-sample forecasting performance.
+VFRP uses expanding-window walk-forward evaluation.
 
-Instead of randomly splitting financial observations, the models are trained on historical data and evaluated on subsequent periods.
+Models train on historical observations and generate predictions for subsequent periods.
 
-The initial evaluation uses approximately five years of historical data (2010–2014) to generate predictions for 2015.
+The initial training period begins in 2010, with yearly out-of-sample evaluation beginning in 2015.
 
-The training window then expands each year.
+For each subsequent year, the training window expands to incorporate additional historical data.
 
-| Test Period | Training History |
+| Test Year | Training Period |
 |---|---|
 | 2015 | 2010–2014 |
 | 2016 | 2010–2015 |
@@ -141,31 +234,28 @@ The training window then expands each year.
 | ... | ... |
 | 2026 | 2010–2025 |
 
-The final evaluation year, 2026, contains a partial year of observations.
+The 2026 evaluation covers a partial year.
 
 ### Data Leakage Prevention
 
-Several precautions were implemented to reduce data leakage:
+The pipeline includes several precautions:
 
-- Training and testing periods are separated chronologically.
-- The final five eligible training observations are excluded before each test period to avoid overlapping future-volatility targets.
-- The MLP's StandardScaler is fitted using training data only.
-- Chronological validation data is used for neural network early stopping.
+- Chronological separation of training and testing data.
+- Exclusion of the final five eligible training observations to prevent future-target overlap with the test period.
+- Training-only fitting of the MLP feature scaler.
+- Chronological validation for neural network early stopping.
 
 ### Evaluation Metrics
 
-Models are compared using:
+**Mean Absolute Error (MAE)** measures the average absolute difference between forecasts and observed volatility.
 
-- **MAE (Mean Absolute Error):** Average absolute difference between predictions and actual values.
-- **RMSE (Root Mean Squared Error):** Measures prediction error while penalizing larger errors more heavily.
+**Root Mean Squared Error (RMSE)** penalizes larger forecasting errors more heavily.
 
-Metrics are reported in percentage points of daily-scale volatility.
+Results are reported in percentage points of daily-scale volatility.
 
 ## Results
 
-### SPY Walk-Forward Evaluation (2015–2026)
-
-Each model generated 2,965 out-of-sample predictions for SPY.
+### SPY Walk-Forward Results (2015–2026)
 
 | Model | Observations | MAE (pp) | RMSE (pp) |
 |---|---:|---:|---:|
@@ -174,176 +264,308 @@ Each model generated 2,965 out-of-sample predictions for SPY.
 | Naive | 2,965 | 0.3590 | 0.5526 |
 | PyTorch MLP | 2,965 | 0.3942 | 0.6025 |
 
-**Key findings:**
+### Key Findings
 
-- HAR achieved the lowest MAE for SPY.
-- GARCH achieved the lowest RMSE for SPY, narrowly outperforming HAR.
-- HAR reduced SPY forecasting MAE by approximately **12.5% compared with the Naive baseline**.
-- The PyTorch MLP underperformed the simpler statistical models.
+- HAR achieved the lowest SPY MAE.
+- GARCH achieved the lowest SPY RMSE.
+- HAR reduced SPY MAE by approximately 12.5% relative to the Naive baseline.
+- The MLP underperformed the simpler statistical models.
 
-Across nine assets and four forecasting models, the evaluation generated approximately **100,000+ out-of-sample forecasts**.
+The evaluation covers nine assets and four forecasting models.
 
-These predictions include overlapping five-day forecasting horizons and should not be interpreted as 100,000+ independent market events.
+Complete evaluation summaries are generated locally when the pipeline runs.
 
-### SPY Realized Volatility Visualization
+### Historical Volatility Visualization
 
-The following chart displays SPY's 22-day annualized realized volatility from 2010 onward.
+The chart below visualizes SPY's 22-day annualized realized volatility and illustrates volatility clustering during different market conditions.
 
-It illustrates volatility clustering and major periods of market stress, including the COVID-19 market crash in March 2020.
+![SPY Realized Volatility](charts/spy_volatility.png)
 
-![SPY 22-Day Annualized Realized Volatility](charts/spy_volatility.png)
+### MLP Training and Validation
 
-### MLP Training and Validation Loss
+The following chart displays the training and validation loss from an initial SPY-only MLP training experiment.
 
-The following chart shows training and validation loss during the initial SPY-only MLP training experiment.
+![MLP Training Loss](charts/mlp_training_loss.png)
 
-This experiment used a separate chronological holdout and should not be confused with the annual walk-forward evaluation.
-
-![MLP Training and Validation Loss](charts/mlp_training_loss.png)
-
-## What Didn't Work and What I Learned
+## What Didn't Work
 
 ### MLP Underperformance
 
-Despite having a more complex architecture, the PyTorch MLP performed worse than HAR and GARCH in the SPY walk-forward evaluation.
+The PyTorch MLP did not outperform HAR or GARCH in the SPY walk-forward evaluation.
 
-One possible explanation is that the neural network's flexibility made it more difficult to generalize to unseen financial data.
+The added model complexity did not translate into better out-of-sample forecasting accuracy.
 
-Financial market data contains substantial noise, and relationships learned during one market regime may not remain predictive during another.
+Potential explanations include the noisy nature of financial data, changing market conditions, neural network training choices, and limited generalization.
 
-However, overfitting has not been conclusively established as the cause.
+These explanations remain hypotheses rather than conclusively established causes.
 
-### Negative Volatility Predictions
+### Zero-Valued MLP Predictions
 
-The MLP's output layer can produce negative predictions, even though realized volatility cannot be negative.
+The MLP uses an unrestricted output layer, which can produce negative volatility predictions.
 
-To address this, negative outputs were clamped to zero during forecasting.
+Because volatility cannot be negative, those predictions are clamped to zero.
 
-Further diagnostic analysis found:
+Diagnostic analysis of SPY predictions found:
 
-- Total SPY MLP predictions: 2,965
-- Predictions equal to zero: 41
-- Percentage of predictions equal to zero: 1.38%
-- Contribution of zero predictions to total squared error: 3.63%
+| Metric | Result |
+|---|---:|
+| Total MLP predictions | 2,965 |
+| Zero-valued predictions | 41 |
+| Percentage of zero predictions | 1.38% |
+| Share of total squared error from zero predictions | 3.63% |
 
-These findings suggest that zero-valued predictions contributed to the MLP's forecasting error but were not the primary reason for its underperformance.
+This suggests zero-valued predictions contributed to forecasting error but were not the main reason for the MLP's underperformance.
 
-### Potential Improvements
+### Potential Future Improvements
 
-Future experiments could include:
-
-- Standardizing the target variable using training-only statistics.
-- Using an output activation function that enforces nonnegative forecasts.
-- Experimenting with neural network hyperparameters.
-- Comparing alternative architectures using chronological validation data.
+- Standardize the volatility target during training.
+- Experiment with nonnegative output transformations.
+- Evaluate alternative neural network architectures.
+- Improve hyperparameter selection using chronological validation.
 
 These improvements have not yet been implemented.
 
-### Main Takeaway
+### Research Takeaway
 
-**More complex machine learning models do not necessarily produce more accurate forecasts.**
+More complex machine learning models do not necessarily improve predictive accuracy.
 
-This project demonstrated the importance of establishing reliable baselines, preventing data leakage, and evaluating models on genuinely unseen historical periods.
+Reliable baselines, leakage prevention, chronological validation, and transparent reporting are essential when evaluating forecasting models.
 
-## Limitations
+## Project Structure
 
-- Historical market data is collected through `yfinance`, an unofficial data interface that may contain missing values, corrections, or errors.
-- The evaluation covers nine assets and a limited historical period.
-- Results may not generalize to other assets, market conditions, or future periods.
-- Five-day forecasting targets overlap, meaning individual prediction errors are not statistically independent.
-- The MLP is an initial implementation rather than a fully optimized neural network.
-- Forecasting accuracy does not establish the profitability of a trading strategy.
-- The project does not currently implement live trading or a trading-cost-aware backtest.
-- AWS storage and experiment logging are still being integrated.
+```text
+.github/
+  workflows/
+    tests.yml
 
-## Running the Project
+charts/
+  mlp_training_loss.png
+  spy_volatility.png
 
-### Prerequisites
+data/
+  by_ticker/
+  historical_features.csv
+  walk_forward_predictions.csv
+  walk_forward_summary.csv
+  walk_forward_yearly_summary.csv
 
-- Python
-- PostgreSQL
-- Docker
-- Project Python dependencies
-- Historical market data retrieved using yfinance
+sql/
+  schema.sql
 
-AWS access is not required to run the existing local evaluation.
+src/
+  baselines.py
+  calculations.py
+  cloud.py
+  database.py
+  evaluate.py
+  experiments.py
+  features.py
+  forecast_models.py
+  ingest.py
+  mlp_forecast.py
+  neural_models.py
+  neural_training.py
+  validation.py
+  visualization.py
 
-### Setup
+tests/
+  test_evaluate.py
+  test_features.py
 
-Clone the repository and open the project directory.
+.gitignore
+README.md
+requirements.txt
+```
 
-Create and activate a Python virtual environment.
+The `data/` directory contains locally generated files that are excluded from Git version control.
 
-Install the project's Python dependencies.
+## Local Setup
 
-Configure and start PostgreSQL using Docker.
+The following instructions describe the intended local development workflow. A complete installation from a fresh clone has not yet been independently verified.
 
-Initialize the database and run the ingestion and feature engineering scripts to generate the historical feature dataset.
+### 1. Clone the Repository
 
-Detailed dependency installation and database initialization instructions are still being finalized.
+```bash
+git clone <YOUR_REPOSITORY_URL>
+cd <YOUR_REPOSITORY_DIRECTORY>
+```
 
-### Run the Walk-Forward Evaluation
+Replace the placeholders with the repository URL and directory name.
 
-From the project root:
+### 2. Create a Python Virtual Environment
+
+Python 3.13 is used for development and GitHub Actions.
+
+On Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Install Dependencies
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+### 4. Start PostgreSQL
+
+The project uses PostgreSQL running in Docker.
+
+For an existing local container named `vfrp-postgres`:
+
+```powershell
+docker start vfrp-postgres
+```
+
+For a new installation, create a PostgreSQL container with port 5432 exposed and a persistent data volume.
+
+The database connection used by `src/database.py` expects:
+
+- Host: `127.0.0.1`
+- Port: `5432`
+- Database: `postgres`
+- User: `postgres`
+- Password: Supplied through `PGPASSWORD`
+
+### 5. Configure the Local Database Password
+
+Set the environment variable in the same terminal used to run Python:
+
+```powershell
+$env:PGPASSWORD = "<YOUR_POSTGRES_PASSWORD>"
+```
+
+Do not commit database passwords or AWS credentials to Git.
+
+### 6. Initialize the Database Schema
+
+For the existing Docker container, execute:
+
+```powershell
+Get-Content sql/schema.sql | docker exec -i vfrp-postgres psql -U postgres -d postgres
+```
+
+The schema creates the `prices` table if it does not already exist.
+
+### 7. Ingest Historical Data
+
+```powershell
+python -m src.ingest
+```
+
+The script retrieves financial data and inserts or updates historical records in PostgreSQL.
+
+### 8. Generate Features
+
+```powershell
+python -m src.features
+```
+
+This script loads historical prices, validates the dataset, calculates volatility features, exports processed data, and creates the SPY visualization.
+
+### 9. Run the Evaluation
 
 ```powershell
 python -m src.evaluate
 ```
 
-This generates predictions from all four forecasting models and exports the results to CSV.
-
-Generated files include:
+The evaluation generates walk-forward predictions and exports results including:
 
 - `data/walk_forward_predictions.csv`
 - `data/walk_forward_summary.csv`
 - `data/walk_forward_yearly_summary.csv`
 
-### Run Unit Tests
+Training and evaluating all models may require substantial computation time.
+
+### 10. Run Tests
 
 ```powershell
 python -m pytest tests/ -v
 ```
 
-The tests help validate feature calculations and evaluation logic.
+The current test suite contains nine tests.
 
-## Cloud Integration (In Progress)
+## AWS Setup
 
-The next development phase focuses on adding AWS infrastructure and automated testing.
+AWS integration is optional for running the local forecasting pipeline.
+
+The cloud functionality requires an AWS account, appropriate IAM permissions, and authenticated AWS SDK credentials.
 
 ### Amazon S3
 
-Historical financial datasets will be exported as Parquet files and uploaded to a private S3 bucket using `boto3`.
+Create a private S3 bucket in `us-east-2` and configure its name in the terminal:
 
-This will demonstrate cloud-based object storage and programmatic AWS integration.
+```powershell
+$env:VFRP_S3_BUCKET = "<YOUR_BUCKET_NAME>"
+```
+
+Ensure `PGPASSWORD` is also configured and PostgreSQL is running.
+
+To export the historical prices to S3:
+
+```powershell
+python -m src.cloud
+```
+
+The current script's main entry point uploads raw historical price records.
+
+The module also provides a function for uploading processed feature data.
 
 ### Amazon DynamoDB
 
-A DynamoDB table named `experiments` will store experiment metadata, including:
+Create a DynamoDB table with the following configuration:
 
-- Experiment ID
-- Model name
-- Parameters
-- Evaluation metrics
-- Timestamp
+- Table name: `experiments`
+- Partition key: `experiment_id`
+- Key type: String
+- Region: `us-east-2`
 
-This will provide a record of forecasting experiments that can be retrieved and compared.
+To upload existing evaluation summaries:
 
-### GitHub Actions
+```powershell
+python -m src.experiments
+```
 
-Continuous Integration will be configured to automatically run Python unit tests when code is pushed to the repository or a pull request is opened.
+This reads `data/walk_forward_summary.csv` and writes individual model/asset evaluation records to DynamoDB.
 
-This will help detect errors and regressions during development.
+Each execution creates a new batch of records. Running the command repeatedly with unchanged results will create additional experiment records.
 
-## Future Development
+The script stores metrics from the saved CSV; it does not automatically rerun the forecasting models.
 
-Once AWS integration and documentation are complete, development will focus on a separate backend API project.
+## Continuous Integration
 
-Planned improvements include:
+GitHub Actions is configured in:
 
-- Building REST endpoints using FastAPI.
-- Connecting the API to PostgreSQL.
-- Exposing forecasting results programmatically.
-- Adding automated API tests.
-- Containerizing and deploying the backend application.
+`.github/workflows/tests.yml`
 
-The longer-term roadmap also includes exploring C++ optimization for computationally intensive operations.
+The workflow runs on pushes and pull requests targeting `main`.
+
+It installs the project's dependencies and executes:
+
+```bash
+python -m pytest tests/ -v
+```
+
+All nine automated tests have passed in the GitHub Actions environment.
+
+The workflow provides Continuous Integration, not automatic application deployment.
+
+## Limitations
+
+- Historical market data is retrieved through the unofficial yfinance interface and may contain errors or revisions.
+- The evaluated asset universe is relatively small.
+- Forecasting relationships may change across market regimes.
+- Overlapping five-day forecast horizons mean prediction errors are not independent observations.
+- Neural network hyperparameters have not been exhaustively optimized.
+- Forecast accuracy does not imply trading profitability.
+- No live trading functionality is implemented.
+- Cloud functionality requires AWS credentials, appropriate access permissions, and potentially billable AWS resources.
+- End-to-end reproducibility from a completely fresh installation still requires final verification.
+
+## Disclaimer
+
+This project is intended for research, education, and software engineering practice.
+
+It is not a live trading platform, and its forecasts are not investment recommendations.
